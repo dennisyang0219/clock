@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>順時針揭示倒數時鐘 | Clockwise Reveal Timer</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-background">
+    <div class="ambient-glow glow-1"></div>
+    <div class="ambient-glow glow-2"></div>
+  </div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h1>時光揭秘倒數時鐘</h1>
+          <p class="subtitle">圖片隨時間流逝順時針逐漸清晰顯現</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="fullscreenBtn" class="icon-btn" title="全螢幕模式">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- Left: Clock Face & Animation Stage -->
+      <section class="stage-section">
+        <div class="clock-stage-wrapper">
+          <!-- Outer Circular Progress and Watch Marks -->
+          <div class="clock-dial" id="clockDial">
+            <!-- SVG Progress Ring -->
+            <svg class="progress-ring-svg" viewBox="0 0 440 440">
+              <defs>
+                <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#38bdf8" />
+                  <stop offset="50%" stop-color="#6366f1" />
+                  <stop offset="100%" stop-color="#ec4899" />
+                </linearGradient>
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+              <circle class="ring-bg" cx="220" cy="220" r="206"></circle>
+              <circle class="ring-progress" id="progressRing" cx="220" cy="220" r="206"></circle>
+            </svg>
+
+            <!-- Ticks around dial -->
+            <div class="dial-ticks" id="dialTicks"></div>
+
+            <!-- Inner Reveal Screen -->
+            <div class="image-reveal-frame" id="imageRevealFrame">
+              <!-- Base Layer: Obscured / Blurred / Mystery state -->
+              <div class="reveal-layer base-layer" id="baseLayer">
+                <img id="baseImage" src="pic/pikachu.png" alt="Base preview" draggable="false">
+                <div class="fog-overlay" id="fogOverlay"></div>
+              </div>
+
+              <!-- Top Layer: 100% Crisp Image with Conic-Gradient Mask -->
+              <div class="reveal-layer clear-layer" id="clearLayer">
+                <img id="clearImage" src="pic/pikachu.png" alt="Clear target" draggable="false">
+              </div>
+
+              <!-- Sweeping Clock Hand / Glow Needle -->
+              <div class="sweep-hand" id="sweepHand">
+                <div class="sweep-line"></div>
+                <div class="sweep-dot"></div>
+              </div>
+
+              <!-- Center Hub -->
+              <div class="clock-center-hub"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timer Readout & Quick Status -->
+        <div class="timer-display-card">
+          <div class="time-readout-wrap">
+            <div class="time-readout" id="timeDisplay">05:00</div>
+            <div class="fraction-readout" id="fractionDisplay">.0</div>
+          </div>
+          <div class="status-badge" id="statusBadge">
+            <span class="status-dot"></span>
+            <span class="status-text" id="statusText">準備就緒</span>
+            <span class="status-divider">•</span>
+            <span class="progress-percent" id="progressPercent">揭示進度 0%</span>
+          </div>
+
+          <!-- Main Play Controls -->
+          <div class="playback-controls">
+            <button id="startPauseBtn" class="btn btn-primary">
+              <svg id="startIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16"></rect>
+                <rect x="14" y="4" width="4" height="16"></rect>
+              </svg>
+              <span id="startPauseText">開始倒數</span>
+            </button>
+            <button id="resetBtn" class="btn btn-secondary" title="重設時鐘 (R)">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              <span>重設</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Settings & Selection Panel -->
+      <section class="controls-section">
+        <!-- 1. Picture Selection -->
+        <div class="panel-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="step-num">1</span>
+              <h2>選擇揭示圖片</h2>
+            </div>
+            <span class="badge-tag">PIC 資料夾</span>
+          </div>
+
+          <!-- Category Filter Bar -->
+          <div class="pic-filter-bar" id="picFilterBar">
+            <button type="button" class="pic-filter-btn active" data-filter="all">全部 (25)</button>
+            <button type="button" class="pic-filter-btn" data-filter="eevee">伊布家族 (9)</button>
+            <button type="button" class="pic-filter-btn" data-filter="starter">御三家與超夢 (4)</button>
+            <button type="button" class="pic-filter-btn" data-filter="slow">呆呆家族 (4)</button>
+            <button type="button" class="pic-filter-btn" data-filter="popular">經典熱門 (8)</button>
+          </div>
+
+          <div class="picture-grid" id="pictureGrid">
+            <!-- 1. 皮卡丘 -->
+            <button type="button" class="pic-card active" data-category="popular" data-src="pic/pikachu.png" data-name="皮卡丘 (Pikachu)">
+              <div class="pic-thumb"><img src="pic/pikachu.png" alt="皮卡丘"></div>
+              <div class="pic-info"><span class="pic-title">皮卡丘</span><span class="pic-file">#025</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 2. 伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/eevee.png" data-name="伊布 (Eevee)">
+              <div class="pic-thumb"><img src="pic/eevee.png" alt="伊布"></div>
+              <div class="pic-info"><span class="pic-title">伊布</span><span class="pic-file">#133</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 3. 水伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/vaporeon.png" data-name="水伊布 (Vaporeon)">
+              <div class="pic-thumb"><img src="pic/vaporeon.png" alt="水伊布"></div>
+              <div class="pic-info"><span class="pic-title">水伊布</span><span class="pic-file">#134</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 4. 雷伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/jolteon.png" data-name="雷伊布 (Jolteon)">
+              <div class="pic-thumb"><img src="pic/jolteon.png" alt="雷伊布"></div>
+              <div class="pic-info"><span class="pic-title">雷伊布</span><span class="pic-file">#135</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 5. 火伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/flareon.png" data-name="火伊布 (Flareon)">
+              <div class="pic-thumb"><img src="pic/flareon.png" alt="火伊布"></div>
+              <div class="pic-info"><span class="pic-title">火伊布</span><span class="pic-file">#136</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 6. 太陽伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/espeon.png" data-name="太陽伊布 (Espeon)">
+              <div class="pic-thumb"><img src="pic/espeon.png" alt="太陽伊布"></div>
+              <div class="pic-info"><span class="pic-title">太陽伊布</span><span class="pic-file">#196</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 7. 月亮伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/umbreon.png" data-name="月亮伊布 (Umbreon)">
+              <div class="pic-thumb"><img src="pic/umbreon.png" alt="月亮伊布"></div>
+              <div class="pic-info"><span class="pic-title">月亮伊布</span><span class="pic-file">#197</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 8. 葉伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/leafeon.png" data-name="葉伊布 (Leafeon)">
+              <div class="pic-thumb"><img src="pic/leafeon.png" alt="葉伊布"></div>
+              <div class="pic-info"><span class="pic-title">葉伊布</span><span class="pic-file">#470</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 9. 冰伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/glaceon.png" data-name="冰伊布 (Glaceon)">
+              <div class="pic-thumb"><img src="pic/glaceon.png" alt="冰伊布"></div>
+              <div class="pic-info"><span class="pic-title">冰伊布</span><span class="pic-file">#471</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 10. 仙子伊布 -->
+            <button type="button" class="pic-card" data-category="eevee" data-src="pic/sylveon.png" data-name="仙子伊布 (Sylveon)">
+              <div class="pic-thumb"><img src="pic/sylveon.png" alt="仙子伊布"></div>
+              <div class="pic-info"><span class="pic-title">仙子伊布</span><span class="pic-file">#700</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 11. 噴火龍 -->
+            <button type="button" class="pic-card" data-category="starter" data-src="pic/charizard.png" data-name="噴火龍 (Charizard)">
+              <div class="pic-thumb"><img src="pic/charizard.png" alt="噴火龍"></div>
+              <div class="pic-info"><span class="pic-title">噴火龍</span><span class="pic-file">#006</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 12. 水箭龜 -->
+            <button type="button" class="pic-card" data-category="starter" data-src="pic/blastoise.png" data-name="水箭龜 (Blastoise)">
+              <div class="pic-thumb"><img src="pic/blastoise.png" alt="水箭龜"></div>
+              <div class="pic-info"><span class="pic-title">水箭龜</span><span class="pic-file">#009</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 13. 妙蛙花 -->
+            <button type="button" class="pic-card" data-category="starter" data-src="pic/venusaur.png" data-name="妙蛙花 (Venusaur)">
+              <div class="pic-thumb"><img src="pic/venusaur.png" alt="妙蛙花"></div>
+              <div class="pic-info"><span class="pic-title">妙蛙花</span><span class="pic-file">#003</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 14. 超夢 -->
+            <button type="button" class="pic-card" data-category="starter" data-src="pic/mewtwo.png" data-name="超夢 (Mewtwo)">
+              <div class="pic-thumb"><img src="pic/mewtwo.png" alt="超夢"></div>
+              <div class="pic-info"><span class="pic-title">超夢</span><span class="pic-file">#150</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 15. 耿鬼 -->
+            <button type="button" class="pic-card" data-category="popular" data-src="pic/gengar.png" data-name="耿鬼 (Gengar)">
+              <div class="pic-thumb"><img src="pic/gengar.png" alt="耿鬼"></div>
+              <div class="pic-info"><span class="pic-title">耿鬼</span><span class="pic-file">#094</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 16. 卡比獸 -->
+            <button type="button" class="pic-card" data-category="popular" data-src="pic/snorlax.png" data-name="卡比獸 (Snorlax)">
+              <div class="pic-thumb"><img src="pic/snorlax.png" alt="卡比獸"></div>
+              <div class="pic-info"><span class="pic-title">卡比獸</span><span class="pic-file">#143</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 17. 快龍 -->
+            <button type="button" class="pic-card" data-category="popular" data-src="pic/dragonite.png" data-name="快龍 (Dragonite)">
+              <div class="pic-thumb"><img src="pic/dragonite.png" alt="快龍"></div>
+              <div class="pic-info"><span class="pic-title">快龍</span><span class="pic-file">#149</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 18. 胖丁 -->
+            <button type="button" class="pic-card" data-category="popular" data-src="pic/jigglypuff.png" data-name="胖丁 (Jigglypuff)">
+              <div class="pic-thumb"><img src="pic/jigglypuff.png" alt="胖丁"></div>
+              <div class="pic-info"><span class="pic-title">胖丁</span><span class="pic-file">#039</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 19. 腕力 -->
+            <button type="button" class="pic-card" data-category="popular" data-src="pic/machop.png" data-name="腕力 (Machop)">
+              <div class="pic-thumb"><img src="pic/machop.png" alt="腕力"></div>
+              <div class="pic-info"><span class="pic-title">腕力</span><span class="pic-file">#066</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 20. 豪力 -->
+            <button type="button" class="pic-card" data-category="popular" data-src="pic/machoke.png" data-name="豪力 (Machoke)">
+              <div class="pic-thumb"><img src="pic/machoke.png" alt="豪力"></div>
+              <div class="pic-info"><span class="pic-title">豪力</span><span class="pic-file">#067</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 21. 凱羅斯 -->
+            <button type="button" class="pic-card" data-category="popular" data-src="pic/pinsir.png" data-name="凱羅斯 (Pinsir)">
+              <div class="pic-thumb"><img src="pic/pinsir.png" alt="凱羅斯"></div>
+              <div class="pic-info"><span class="pic-title">凱羅斯</span><span class="pic-file">#127</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 22. 呆呆獸 -->
+            <button type="button" class="pic-card" data-category="slow" data-src="pic/slowpoke.png" data-name="呆呆獸 (Slowpoke)">
+              <div class="pic-thumb"><img src="pic/slowpoke.png" alt="呆呆獸"></div>
+              <div class="pic-info"><span class="pic-title">呆呆獸</span><span class="pic-file">#079</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 23. 呆殼獸 -->
+            <button type="button" class="pic-card" data-category="slow" data-src="pic/slowbro.png" data-name="呆殼獸 (Slowbro)">
+              <div class="pic-thumb"><img src="pic/slowbro.png" alt="呆殼獸"></div>
+              <div class="pic-info"><span class="pic-title">呆殼獸</span><span class="pic-file">#080</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 24. 呆殼獸（伽勒爾） -->
+            <button type="button" class="pic-card" data-category="slow" data-src="pic/slowbro-galar.png" data-name="呆殼獸 (伽勒爾樣子)">
+              <div class="pic-thumb"><img src="pic/slowbro-galar.png" alt="呆殼獸 (伽勒爾樣子)"></div>
+              <div class="pic-info"><span class="pic-title">伽勒爾呆殼獸</span><span class="pic-file">Galar</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+
+            <!-- 25. 呆呆王 -->
+            <button type="button" class="pic-card" data-category="slow" data-src="pic/slowking.png" data-name="呆呆王 (Slowking)">
+              <div class="pic-thumb"><img src="pic/slowking.png" alt="呆呆王"></div>
+              <div class="pic-info"><span class="pic-title">呆呆王</span><span class="pic-file">#199</span></div>
+              <div class="check-mark">✓</div>
+            </button>
+          </div>
+
+          <!-- Custom File Upload Button -->
+          <div class="upload-box">
+            <input type="file" id="fileInput" accept="image/*" class="file-input-hidden">
+            <label for="fileInput" class="upload-label" id="uploadDropZone">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>自訂上傳其他圖片或拖曳至此</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. Preset Times -->
+        <div class="panel-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="step-num">2</span>
+              <h2>常用時間</h2>
+            </div>
+            <span class="hint-text">點擊立即切換</span>
+          </div>
+
+          <div class="preset-times-grid">
+            <button class="preset-btn active" data-seconds="300">
+              <span class="preset-num">5</span>
+              <span class="preset-unit">分鐘</span>
+              <span class="preset-sub">專注模式</span>
+            </button>
+            <button class="preset-btn" data-seconds="600">
+              <span class="preset-num">10</span>
+              <span class="preset-unit">分鐘</span>
+              <span class="preset-sub">深度小歇</span>
+            </button>
+            <button class="preset-btn" data-seconds="1800">
+              <span class="preset-num">30</span>
+              <span class="preset-unit">分鐘</span>
+              <span class="preset-sub">番茄鐘</span>
+            </button>
+          </div>
+
+          <!-- Fast test presets for instant preview -->
+          <div class="quick-test-row">
+            <span class="quick-label">⚡ 快速測試動畫：</span>
+            <button class="test-pill-btn" data-seconds="10">10 秒</button>
+            <button class="test-pill-btn" data-seconds="30">30 秒</button>
+            <button class="test-pill-btn" data-seconds="60">1 分鐘</button>
+          </div>
+        </div>
+
+        <!-- 3. Custom Time Input -->
+        <div class="panel-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="step-num">3</span>
+              <h2>自行輸入時間</h2>
+            </div>
+          </div>
+
+          <div class="custom-time-inputs">
+            <div class="input-group">
+              <label for="inputMinutes">分鐘 (Min)</label>
+              <div class="number-stepper">
+                <button type="button" class="step-btn minus" data-target="inputMinutes">-</button>
+                <input type="number" id="inputMinutes" min="0" max="180" value="5">
+                <button type="button" class="step-btn plus" data-target="inputMinutes">+</button>
+              </div>
+            </div>
+
+            <div class="input-separator">:</div>
+
+            <div class="input-group">
+              <label for="inputSeconds">秒鐘 (Sec)</label>
+              <div class="number-stepper">
+                <button type="button" class="step-btn minus" data-target="inputSeconds">-</button>
+                <input type="number" id="inputSeconds" min="0" max="59" value="0">
+                <button type="button" class="step-btn plus" data-target="inputSeconds">+</button>
+              </div>
+            </div>
+
+            <button type="button" id="applyCustomBtn" class="btn btn-apply">套用</button>
+          </div>
+        </div>
+
+        <!-- 4. Animation Style & Audio Options -->
+        <div class="panel-card collapsible">
+          <div class="card-header clickable" id="toggleAdvOptions">
+            <div class="card-title">
+              <span class="step-num">4</span>
+              <h2>動畫與音效設定</h2>
+            </div>
+            <svg class="chevron-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+
+          <div class="options-body" id="advOptionsBody">
+            <div class="option-row">
+              <label for="effectStyle">未揭示區域樣式：</label>
+              <select id="effectStyle" class="custom-select">
+                <option value="blur" selected>毛玻璃迷霧 (逐漸清晰)</option>
+                <option value="grayscale">黑白灰階 (順時針上色)</option>
+                <option value="dark">暗夜暗影 (聚焦探照燈)</option>
+                <option value="silhouette">全遮罩剪影 (神祕感)</option>
+              </select>
+            </div>
+
+            <div class="option-row toggle-row">
+              <div class="toggle-info">
+                <span class="toggle-title">完成提示音效</span>
+                <span class="toggle-desc">倒數結束時播放持續 10 秒提示鈴聲</span>
+              </div>
+              <div class="toggle-action">
+                <button type="button" class="test-sound-btn" id="testSoundBtn" title="試聽聲音">🔊 試聽</button>
+                <label class="switch">
+                  <input type="checkbox" id="soundToggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="option-row toggle-row">
+              <div class="toggle-info">
+                <span class="toggle-title">掃描光針指針</span>
+                <span class="toggle-desc">順時針旋轉時顯示發光指針</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="needleToggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Exit Fullscreen Button -->
+    <button id="exitFullscreenFloatingBtn" class="floating-exit-btn" title="退出全螢幕 (ESC)">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+      <span>退出全螢幕 (ESC)</span>
+    </button>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>鍵盤快捷鍵：<kbd>Space</kbd> 開始/暫停 | <kbd>R</kbd> 重設 | <kbd>F</kbd> 全螢幕</p>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
